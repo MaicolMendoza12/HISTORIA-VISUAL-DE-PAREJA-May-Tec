@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Historia Visual de Pareja | May-Tec</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400;1,600&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* ── START BUTTON (needed for audio) ── */
+    #startBtn {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 100;
+      background: rgba(20, 20, 40, 0.7);
+      border: 1px solid rgba(120, 140, 255, 0.4);
+      border-radius: 50%;
+      width: 90px; height: 90px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(10px);
+      transition: all 0.4s ease;
+    }
+    #startBtn:hover {
+      background: rgba(40, 40, 80, 0.8);
+      border-color: rgba(150, 170, 255, 0.7);
+      box-shadow: 0 0 30px rgba(100, 130, 255, 0.3);
+    }
+    #startBtn svg { width: 32px; height: 32px; fill: rgba(200, 210, 255, 0.9); margin-left: 4px; }
+    #startBtn.hidden { opacity: 0; pointer-events: none; transition: opacity 1s ease; }
+
+    /* ── TEXT OVERLAY ── */
+    .text-overlay {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+      text-align: center;
+      width: 88%;
+      max-width: 640px;
+      opacity: 0;
+      transition: opacity 2s ease;
+      /* BORDE + FONDO SEMI-TRANSPARENTE */
+      background: rgba(5, 5, 20, 0.55);
+      border: 1px solid rgba(120, 140, 255, 0.25);
+      border-radius: 16px;
+      padding: 28px 32px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 0 40px rgba(80, 100, 200, 0.15), inset 0 0 30px rgba(60, 70, 120, 0.08);
+    }
+    .text-overlay.visible { opacity: 1; }
+    .text-overlay.fade-out { opacity: 0; transition: opacity 3s ease; }
+
+    .text-line1 {
+      font-family: 'Playfair Display', serif;
+      font-weight: 600;
+      font-style: italic;
+      font-size: clamp(1.05rem, 3.8vw, 1.7rem);
+      color: rgba(220, 225, 255, 0.98);
+      letter-spacing: 0.06em;
+      line-height: 1.75;
+      text-shadow: 0 0 25px rgba(100, 130, 255, 0.6), 0 2px 4px rgba(0,0,0,0.5);
+      margin-bottom: 0.8em;
+    }
+    .text-line2 {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      font-style: italic;
+      font-size: clamp(0.85rem, 3vw, 1.2rem);
+      color: rgba(190, 185, 220, 0.9);
+      letter-spacing: 0.04em;
+      line-height: 1.85;
+      text-shadow: 0 0 18px rgba(120, 100, 200, 0.4), 0 1px 3px rgba(0,0,0,0.4);
+    }
+    .heart-emoji {
+      font-style: normal; font-size: 1.3em;
+      filter: drop-shadow(0 0 10px rgba(255, 70, 70, 0.7));
+      animation: heartPulse 2s ease-in-out infinite;
+    }
+    @keyframes heartPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+    }
+    .text-divider {
+      width: 60px; height: 1px; margin: 12px auto;
+      background: linear-gradient(90deg, transparent, rgba(150, 160, 255, 0.5), transparent);
+    }
+
+    /* ── MAY-TEC WATERMARK ── */
+    .maytec-brand {
+      position: absolute;
+      bottom: 18px; right: 22px;
+      z-index: 20;
+      pointer-events: none;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 0.82rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(160, 170, 220, 0.35);
+      text-shadow: 0 0 10px rgba(100, 120, 200, 0.15);
+      transition: opacity 2s ease;
+    }
+    .maytec-brand span {
+      font-weight: 600;
+      color: rgba(180, 160, 255, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <!-- Start button for audio -->
+  <button id="startBtn">
+    <svg viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21"/></svg>
+  </button>
+
+  <!-- May-Tec brand -->
+  <div class="maytec-brand"><span>May-Tec</span> &nbsp;·&nbsp; Historia Visual</div>
+
+  <!-- Text during separation -->
+  <div class="text-overlay" id="textOverlay">
+    <div class="text-line1">
+      No siempre caminar juntos es el destino…<br>
+      a veces amar también es saber soltar <span class="heart-emoji">💔</span>
+    </div>
+    <div class="text-divider"></div>
+    <div class="text-line2">
+      Porque hay amores que no están hechos para quedarse…<br>
+      están hechos para enseñarte a crecer<br>
+      incluso cuando se van.
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    const textEl = document.getElementById('textOverlay');
+    const startBtn = document.getElementById('startBtn');
+
+    // ═══════════════════════════════════════════
+    // AUDIO ENGINE (Web Audio API)
+    // ═══════════════════════════════════════════
+    let audioCtx, masterGain;
+    let ambiencePlaying = false;
+    let rainAudioNode = null;
+    let padNode = null;
+
+    function initAudio() {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.6;
+      masterGain.connect(audioCtx.destination);
+    }
+
+    // Ambient pad (emotional drone)
+    function startPad() {
+      if (padNode) return;
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const osc3 = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+
+      osc1.type = 'sine'; osc1.frequency.value = 110;
+      osc2.type = 'sine'; osc2.frequency.value = 164.81; // E3
+      osc3.type = 'sine'; osc3.frequency.value = 220;    // A3
+
+      filter.type = 'lowpass'; filter.frequency.value = 400; filter.Q.value = 1;
+      gain.gain.value = 0;
+      gain.gain.linearRampToValueAtTime(0.12, audioCtx.currentTime + 4);
+
+      [osc1, osc2, osc3].forEach(o => { o.connect(filter); o.start(); });
+      filter.connect(gain);
+      gain.connect(masterGain);
+
+      // Slow LFO on pitch for movement
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      lfo.frequency.value = 0.08; lfoGain.gain.value = 2;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc1.frequency);
+      lfoGain.connect(osc2.frequency);
+      lfo.start();
+
+      padNode = { oscs: [osc1, osc2, osc3, lfo], gain };
+    }
+
+    function updatePadMood(separation) {
+      if (!padNode) return;
+      // As separation increases, make pad sadder (lower filter, detune)
+      const vol = 0.08 + separation * 0.06;
+      padNode.gain.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.3);
+    }
+
+    // Rain sound (filtered noise)
+    function startRainSound() {
+      if (rainAudioNode) return;
+      const bufSize = audioCtx.sampleRate * 2;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf; noise.loop = true;
+
+      const hipass = audioCtx.createBiquadFilter();
+      hipass.type = 'highpass'; hipass.frequency.value = 2000;
+
+      const lopass = audioCtx.createBiquadFilter();
+      lopass.type = 'lowpass'; lopass.frequency.value = 8000;
+
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0;
+
+      noise.connect(hipass); hipass.connect(lopass); lopass.connect(gain);
+      gain.connect(masterGain);
+      noise.start();
+
+      rainAudioNode = { noise, gain, hipass, lopass };
+    }
+
+    function updateRainSound(intensity) {
+      if (!rainAudioNode) return;
+      const vol = intensity * 0.35;
+      rainAudioNode.gain.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.15);
+      // More intense = wider frequency range
+      rainAudioNode.hipass.frequency.linearRampToValueAtTime(
+        1200 + (1 - intensity) * 2000, audioCtx.currentTime + 0.1
+      );
+    }
+
+    // Thunder rumble (on separation moment)
+    let thunderPlayed = false;
+    function playThunder() {
+      if (thunderPlayed) return;
+      thunderPlayed = true;
+      const bufSize = audioCtx.sampleRate * 3;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        const env = Math.exp(-i / (audioCtx.sampleRate * 1.2));
+        d[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 200;
+      const g = audioCtx.createGain(); g.gain.value = 0.25;
+      src.connect(lp); lp.connect(g); g.connect(masterGain);
+      src.start();
+    }
+
+    // ═══════════════════════════════════════════
+    // CONFIG
+    // ═══════════════════════════════════════════
+    const CYCLE         = 32;
+    const FIG_PTS       = 10000;
+    const SCALE         = 2.0;
+    const RAIN_COUNT    = 35000;
+    const RAIN_STREAK   = 6000;
+    const PATH_PTS      = 2500;
+    const AMBIENT_PTS   = 1200;
+    const ORB_COUNT     = 80;      // floating 3D orbs
+    const RING_COUNT    = 5;       // energy rings
+
+    // ═══════════════════════════════════════════
+    // RENDERER
+    // ═══════════════════════════════════════════
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+    scene.fog = new THREE.FogExp2(0x000000, 0.016);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 300);
+    camera.position.set(0, 2.8, 16);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight), 1.6, 0.7, 0.10
+    );
+    composer.addPass(bloom);
+
+    // ═══════════════════════════════════════════
+    // TEXTURES
+    // ═══════════════════════════════════════════
+    function makeGlow(r1, g1, b1, r2, g2, b2, sz) {
+      const s = sz || 64, c = document.createElement('canvas');
+      c.width = c.height = s;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(s/2, s/2, 0, s/2, s/2, s/2);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.12, `rgba(${r1},${g1},${b1},0.92)`);
+      g.addColorStop(0.35, `rgba(${r2},${g2},${b2},0.45)`);
+      g.addColorStop(0.65, `rgba(${r2},${g2},${b2},0.08)`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeRainTex() {
+      const c = document.createElement('canvas'); c.width = 8; c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(4, 0, 4, 64);
+      g.addColorStop(0, 'rgba(180,200,255,0)');
+      g.addColorStop(0.15, 'rgba(200,215,255,0.5)');
+      g.addColorStop(0.5, 'rgba(220,230,255,0.9)');
+      g.addColorStop(0.85, 'rgba(200,215,255,0.5)');
+      g.addColorStop(1, 'rgba(180,200,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 8, 64);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeSplashTex() {
+      const s = 32, c = document.createElement('canvas'); c.width = c.height = s;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(s/2, s/2, 0, s/2, s/2, s/2);
+      g.addColorStop(0, 'rgba(200,215,255,0.8)');
+      g.addColorStop(0.3, 'rgba(180,200,240,0.3)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const texWB = makeGlow(200, 225, 255, 120, 155, 255);
+    const texGold = makeGlow(255, 215, 150, 255, 165, 85);
+    const texRain = makeRainTex();
+    const texSplash = makeSplashTex();
+
+    // ═══════════════════════════════════════════
+    // BODY GENERATOR
+    // ═══════════════════════════════════════════
+    function createBody(count, male) {
+      const pts = [];
+      const shW = male ? 0.42 : 0.32, hiW = male ? 0.24 : 0.30;
+      const torH = male ? 1.02 : 0.88, legL = male ? 0.92 : 0.84;
+      const headR = male ? 0.24 : 0.22, nkH = 0.12;
+
+      for (let i = 0; i < count; i++) {
+        let x, y, z; const r = Math.random();
+        if (r < 0.14) {
+          const rad = headR*(0.5+Math.random()*0.5), th = Math.random()*Math.PI*2;
+          const ph = Math.acos(2*Math.random()-1);
+          x = rad*Math.sin(ph)*Math.cos(th);
+          y = legL+torH+nkH+headR+rad*Math.cos(ph)*0.92;
+          z = rad*Math.sin(ph)*Math.sin(th)*0.88;
+          if (Math.random()<0.3) z = Math.abs(z)*0.5+0.02;
+        } else if (r < 0.17) {
+          const a = Math.random()*Math.PI*2, nr = 0.05+Math.random()*0.035;
+          x = Math.cos(a)*nr; y = legL+torH+Math.random()*nkH; z = Math.sin(a)*nr;
+        } else if (r < 0.24) {
+          const side = Math.random()<0.5?-1:1;
+          x = side*shW*(0.3+Math.random()*0.7);
+          y = legL+torH*(0.83+Math.random()*0.17); z = (Math.random()-0.5)*0.16;
+          y -= (Math.abs(x)/shW)*0.06;
+        } else if (r < 0.46) {
+          const tY = Math.random();
+          x = (Math.random()-0.5)*THREE.MathUtils.lerp(shW, hiW, tY*0.8);
+          y = legL+tY*torH;
+          z = (Math.random()-0.5)*(0.13+0.08*Math.sin(tY*Math.PI))*2;
+          if (tY>0.4&&tY<0.6) x*=0.85;
+        } else if (r < 0.50) {
+          x = (Math.random()-0.5)*hiW*1.4; y = legL+Math.random()*0.17;
+          z = (Math.random()-0.5)*0.20;
+        } else if (r < 0.62) {
+          const lt = Math.random(), w = THREE.MathUtils.lerp(0.10,0.04,lt);
+          x = -hiW*0.36+(Math.random()-0.5)*w; y = lt*legL; z = (Math.random()-0.5)*w;
+        } else if (r < 0.74) {
+          const lt = Math.random(), w = THREE.MathUtils.lerp(0.10,0.04,lt);
+          x = hiW*0.36+(Math.random()-0.5)*w; y = lt*legL; z = (Math.random()-0.5)*w;
+        } else if (r < 0.80) {
+          const at = Math.random(), aw = 0.048*(1-at*0.35);
+          x = -shW*0.78-at*0.10+(Math.random()-0.5)*aw;
+          y = legL+torH*0.92-at*torH*0.38; z = (Math.random()-0.5)*aw;
+        } else if (r < 0.84) {
+          const at = Math.random(), aw = 0.038*(1-at*0.3);
+          x = -shW*0.88-0.10-at*0.13+(Math.random()-0.5)*aw;
+          y = legL+torH*0.54-at*torH*0.28; z = (Math.random()-0.5)*aw;
+        } else if (r < 0.86) {
+          x = -shW*1.0-0.23+(Math.random()-0.5)*0.05;
+          y = legL+torH*0.26+(Math.random()-0.5)*0.06; z = (Math.random()-0.5)*0.04;
+        } else if (r < 0.92) {
+          const at = Math.random(), aw = 0.048*(1-at*0.35);
+          x = shW*0.78+at*0.10+(Math.random()-0.5)*aw;
+          y = legL+torH*0.92-at*torH*0.38; z = (Math.random()-0.5)*aw;
+        } else if (r < 0.96) {
+          const at = Math.random(), aw = 0.038*(1-at*0.3);
+          x = shW*0.88+0.10+at*0.13+(Math.random()-0.5)*aw;
+          y = legL+torH*0.54-at*torH*0.28; z = (Math.random()-0.5)*aw;
+        } else {
+          x = shW*1.0+0.23+(Math.random()-0.5)*0.05;
+          y = legL+torH*0.26+(Math.random()-0.5)*0.06; z = (Math.random()-0.5)*0.04;
+        }
+        pts.push(new THREE.Vector3(x*SCALE, y*SCALE, z*SCALE));
+      }
+      return pts;
+    }
+
+    // ═══════════════════════════════════════════
+    // HAND BRIDGE
+    // ═══════════════════════════════════════════
+    const BRG = 500;
+    function buildBridge() {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(BRG*3), ph = new Float32Array(BRG);
+      for (let i=0;i<BRG;i++){pos[i*3+1]=-200; ph[i]=Math.random()*Math.PI*2;}
+      geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+      const mat = new THREE.PointsMaterial({
+        map:texWB, size:0.055, sizeAttenuation:true,
+        transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false,
+        color:new THREE.Color(0.92,0.94,1.0),
+      });
+      return {points:new THREE.Points(geo,mat), geo, mat, ph};
+    }
+    const bridge = buildBridge();
+    scene.add(bridge.points);
+
+    function updBridge(hax,hay,haz,hbx,hby,hbz,op,time){
+      const pos=bridge.geo.attributes.position.array;
+      for(let i=0;i<BRG;i++){
+        const t=i/BRG, w=Math.sin(time*2.2+bridge.ph[i])*0.018;
+        pos[i*3]=THREE.MathUtils.lerp(hax,hbx,t)+w;
+        pos[i*3+1]=THREE.MathUtils.lerp(hay,hby,t)+Math.sin(t*Math.PI)*0.05+w;
+        pos[i*3+2]=THREE.MathUtils.lerp(haz,hbz,t)+w*0.5;
+      }
+      bridge.geo.attributes.position.needsUpdate=true; bridge.mat.opacity=op;
+    }
+
+    // ═══════════════════════════════════════════
+    // BUILD FIGURE
+    // ═══════════════════════════════════════════
+    function buildFig(tex, col, male) {
+      const bp = createBody(FIG_PTS, male);
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(FIG_PTS*3), base = new Float32Array(FIG_PTS*3);
+      const phases = new Float32Array(FIG_PTS);
+      for (let i=0;i<FIG_PTS;i++){
+        pos[i*3]=base[i*3]=bp[i].x; pos[i*3+1]=base[i*3+1]=bp[i].y;
+        pos[i*3+2]=base[i*3+2]=bp[i].z; phases[i]=Math.random()*Math.PI*2;
+      }
+      geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+      geo.setAttribute('basePosition',new THREE.BufferAttribute(base,3));
+      geo.setAttribute('phase',new THREE.BufferAttribute(phases,1));
+      const mat = new THREE.PointsMaterial({
+        map:tex, size:0.05, sizeAttenuation:true,
+        transparent:true, opacity:1, blending:THREE.AdditiveBlending, depthWrite:false, color:col,
+      });
+      return {points:new THREE.Points(geo,mat), geo, mat, phases, count:FIG_PTS};
+    }
+
+    const figA = buildFig(texWB, new THREE.Color(0.82,0.88,1.0), true);
+    const figB = buildFig(texWB, new THREE.Color(0.78,0.83,1.0), false);
+    const figC = buildFig(texGold, new THREE.Color(1.0,0.88,0.58), true);
+    scene.add(figA.points); scene.add(figB.points); scene.add(figC.points);
+    figC.points.visible = false;
+
+    // ═══════════════════════════════════════════
+    // 3D FLOATING ORBS (esferas luminosas)
+    // ═══════════════════════════════════════════
+    const orbGroup = new THREE.Group();
+    scene.add(orbGroup);
+    const orbData = [];
+    const orbGeo = new THREE.SphereGeometry(0.08, 8, 8);
+    for (let i = 0; i < ORB_COUNT; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color().setHSL(0.6 + Math.random()*0.15, 0.5, 0.6),
+        transparent: true, opacity: 0.4,
+      });
+      const mesh = new THREE.Mesh(orbGeo, mat);
+      mesh.position.set(
+        (Math.random()-0.5)*30,
+        Math.random()*8 + 0.5,
+        (Math.random()-0.5)*50 - 5
+      );
+      mesh.scale.setScalar(0.3 + Math.random()*1.5);
+      orbGroup.add(mesh);
+      orbData.push({
+        mesh, phase: Math.random()*Math.PI*2,
+        speed: 0.2 + Math.random()*0.5,
+        radius: 0.3 + Math.random()*0.8,
+      });
+    }
+
+    // ═══════════════════════════════════════════
+    // 3D ENERGY RINGS (at separation)
+    // ═══════════════════════════════════════════
+    const rings = [];
+    const ringGeo = new THREE.TorusGeometry(0.5, 0.015, 8, 64);
+    for (let i = 0; i < RING_COUNT; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x6677ff, transparent: true, opacity: 0,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(ringGeo, mat);
+      mesh.rotation.x = Math.PI / 2;
+      scene.add(mesh);
+      rings.push({ mesh, mat, active: false, progress: 0, delay: i * 0.15 });
+    }
+
+    // ═══════════════════════════════════════════
+    // 3D SHOOTING STARS
+    // ═══════════════════════════════════════════
+    const STAR_COUNT = 12;
+    const starData = [];
+    const starGeo = new THREE.BufferGeometry();
+    const starTrailLen = 40;
+    for (let s = 0; s < STAR_COUNT; s++) {
+      const pos = new Float32Array(starTrailLen * 3);
+      for (let i = 0; i < starTrailLen; i++) pos[i*3+1] = -200;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({
+        map: texWB, size: 0.06, sizeAttenuation: true,
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+        color: new THREE.Color(0.7, 0.75, 1.0),
+      });
+      const pts = new THREE.Points(geo, mat);
+      scene.add(pts);
+      starData.push({
+        geo, mat, pts, pos,
+        active: false, timer: Math.random() * 8,
+        x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+      });
+    }
+
+    function updateStars(dt, elapsed) {
+      for (const s of starData) {
+        s.timer -= dt;
+        if (s.timer <= 0 && !s.active) {
+          s.active = true;
+          s.x = (Math.random()-0.5)*20;
+          s.y = 6 + Math.random()*6;
+          s.z = camera.position.z - 15 + (Math.random()-0.5)*20;
+          s.vx = (Math.random()-0.5)*4;
+          s.vy = -2 - Math.random()*3;
+          s.vz = (Math.random()-0.5)*2;
+          s.life = 1.0;
+          for (let i=0;i<starTrailLen;i++){s.pos[i*3]=s.x;s.pos[i*3+1]=s.y;s.pos[i*3+2]=s.z;}
+        }
+        if (s.active) {
+          s.x += s.vx*dt; s.y += s.vy*dt; s.z += s.vz*dt;
+          s.life -= dt*0.5;
+          // shift trail
+          for (let i=starTrailLen-1;i>0;i--){
+            s.pos[i*3]=s.pos[(i-1)*3]; s.pos[i*3+1]=s.pos[(i-1)*3+1]; s.pos[i*3+2]=s.pos[(i-1)*3+2];
+          }
+          s.pos[0]=s.x; s.pos[1]=s.y; s.pos[2]=s.z;
+          s.geo.attributes.position.needsUpdate=true;
+          s.mat.opacity = Math.max(0, s.life) * 0.6;
+          if (s.life <= 0) { s.active=false; s.timer=3+Math.random()*6; s.mat.opacity=0; }
+        }
+      }
+    }
+
+    // ═══════════════════════════════════════════
+    // GROUND PATHS
+    // ═══════════════════════════════════════════
+    function buildPath(color, tex) {
+      const geo=new THREE.BufferGeometry();
+      const pos=new Float32Array(PATH_PTS*3), life=new Float32Array(PATH_PTS);
+      for(let i=0;i<PATH_PTS;i++){pos[i*3+1]=-200;life[i]=0;}
+      geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+      geo.setAttribute('life',new THREE.BufferAttribute(life,1));
+      const mat=new THREE.PointsMaterial({
+        map:tex, size:0.10, sizeAttenuation:true,
+        transparent:true, opacity:0.5, blending:THREE.AdditiveBlending, depthWrite:false, color,
+      });
+      return {points:new THREE.Points(geo,mat), geo, mat, next:0};
+    }
+
+    const pathAB=buildPath(new THREE.Color(0.4,0.55,1.0),texWB);
+    const pathA=buildPath(new THREE.Color(0.5,0.4,1.0),texWB);
+    const pathB=buildPath(new THREE.Color(0.65,0.45,1.0),texWB);
+    const pathC=buildPath(new THREE.Color(1.0,0.7,0.25),texGold);
+    [pathAB,pathA,pathB,pathC].forEach(p=>scene.add(p.points));
+
+    function stampPath(path,cx,cz,w){
+      const pos=path.geo.attributes.position.array, life=path.geo.attributes.life.array;
+      for(let k=0;k<8;k++){
+        const i=path.next%PATH_PTS;
+        pos[i*3]=cx+(Math.random()-.5)*w; pos[i*3+1]=0.01+Math.random()*0.01;
+        pos[i*3+2]=cz+(Math.random()-.5)*0.35; life[i]=1; path.next++;
+      }
+      path.geo.attributes.position.needsUpdate=true; path.geo.attributes.life.needsUpdate=true;
+    }
+    function fadePath(path,dt){
+      const life=path.geo.attributes.life.array, pos=path.geo.attributes.position.array;
+      for(let i=0;i<PATH_PTS;i++){if(life[i]>0){life[i]-=dt*0.03;if(life[i]<=0)pos[i*3+1]=-200;}}
+      path.geo.attributes.position.needsUpdate=true; path.geo.attributes.life.needsUpdate=true;
+    }
+
+    // ═══════════════════════════════════════════
+    // RAIN (3 layers)
+    // ═══════════════════════════════════════════
+    const r1Geo=new THREE.BufferGeometry();
+    const r1Pos=new Float32Array(RAIN_COUNT*3), r1Vel=new Float32Array(RAIN_COUNT);
+    for(let i=0;i<RAIN_COUNT;i++){
+      r1Pos[i*3]=(Math.random()-.5)*60; r1Pos[i*3+1]=Math.random()*30;
+      r1Pos[i*3+2]=(Math.random()-.5)*70-10; r1Vel[i]=10+Math.random()*10;
+    }
+    r1Geo.setAttribute('position',new THREE.BufferAttribute(r1Pos,3));
+    const r1Mat=new THREE.PointsMaterial({
+      map:texRain, size:0.08, sizeAttenuation:true,
+      transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false,
+      color:new THREE.Color(0.6,0.7,0.95),
+    });
+    scene.add(new THREE.Points(r1Geo,r1Mat));
+
+    const skGeo=new THREE.BufferGeometry();
+    const skPos=new Float32Array(RAIN_STREAK*6), skVel=new Float32Array(RAIN_STREAK), skLen=new Float32Array(RAIN_STREAK);
+    for(let i=0;i<RAIN_STREAK;i++){
+      const x=(Math.random()-.5)*55, y=Math.random()*28, z=(Math.random()-.5)*65-8;
+      const l=0.15+Math.random()*0.35;
+      skPos[i*6]=x; skPos[i*6+1]=y; skPos[i*6+2]=z;
+      skPos[i*6+3]=x+0.02; skPos[i*6+4]=y+l; skPos[i*6+5]=z;
+      skVel[i]=12+Math.random()*12; skLen[i]=l;
+    }
+    skGeo.setAttribute('position',new THREE.BufferAttribute(skPos,3));
+    const skMat=new THREE.LineBasicMaterial({color:0x8899cc,transparent:true,opacity:0});
+    scene.add(new THREE.LineSegments(skGeo,skMat));
+
+    const SP=3000;
+    const spGeo=new THREE.BufferGeometry();
+    const spPos=new Float32Array(SP*3), spLife=new Float32Array(SP);
+    for(let i=0;i<SP;i++){spPos[i*3+1]=-200;spLife[i]=0;}
+    spGeo.setAttribute('position',new THREE.BufferAttribute(spPos,3));
+    const spMat=new THREE.PointsMaterial({
+      map:texSplash,size:0.12,sizeAttenuation:true,
+      transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,
+      color:new THREE.Color(0.5,0.6,0.85),
+    });
+    scene.add(new THREE.Points(spGeo,spMat));
+    let spNext=0;
+
+    function updateRain(dt,intensity){
+      if(intensity<=0.001){r1Mat.opacity=0;skMat.opacity=0;spMat.opacity=0;return;}
+      r1Mat.opacity=intensity*0.55;
+      for(let i=0;i<RAIN_COUNT;i++){
+        r1Pos[i*3+1]-=r1Vel[i]*dt*intensity; r1Pos[i*3]+=dt*0.5*intensity;
+        if(r1Pos[i*3+1]<-0.5){
+          r1Pos[i*3]=(Math.random()-.5)*60; r1Pos[i*3+1]=22+Math.random()*10;
+          r1Pos[i*3+2]=(Math.random()-.5)*70-10;
+          const si=spNext%SP;
+          spPos[si*3]=r1Pos[i*3]; spPos[si*3+1]=0.02; spPos[si*3+2]=r1Pos[i*3+2];
+          spLife[si]=1; spNext++;
+        }
+      }
+      r1Geo.attributes.position.needsUpdate=true;
+
+      skMat.opacity=intensity*0.35;
+      for(let i=0;i<RAIN_STREAK;i++){
+        const f=skVel[i]*dt*intensity;
+        skPos[i*6+1]-=f; skPos[i*6+4]-=f;
+        skPos[i*6]+=dt*0.4*intensity; skPos[i*6+3]+=dt*0.4*intensity;
+        if(skPos[i*6+1]<-0.5){
+          const x=(Math.random()-.5)*55, y=20+Math.random()*10, z=(Math.random()-.5)*65-8;
+          skPos[i*6]=x; skPos[i*6+1]=y; skPos[i*6+2]=z;
+          skPos[i*6+3]=x+0.02; skPos[i*6+4]=y+skLen[i]; skPos[i*6+5]=z;
+        }
+      }
+      skGeo.attributes.position.needsUpdate=true;
+
+      spMat.opacity=intensity*0.4;
+      for(let i=0;i<SP;i++){
+        if(spLife[i]>0){spLife[i]-=dt*3.5;spPos[i*3+1]=0.02+(1-spLife[i])*0.08;if(spLife[i]<=0)spPos[i*3+1]=-200;}
+      }
+      spGeo.attributes.position.needsUpdate=true;
+    }
+
+    // ═══════════════════════════════════════════
+    // AMBIENT
+    // ═══════════════════════════════════════════
+    const ambGeo=new THREE.BufferGeometry();
+    const ambPos=new Float32Array(AMBIENT_PTS*3), ambPh=new Float32Array(AMBIENT_PTS);
+    for(let i=0;i<AMBIENT_PTS;i++){
+      ambPos[i*3]=(Math.random()-.5)*45; ambPos[i*3+1]=Math.random()*12-1;
+      ambPos[i*3+2]=(Math.random()-.5)*60-5; ambPh[i]=Math.random()*Math.PI*2;
+    }
+    ambGeo.setAttribute('position',new THREE.BufferAttribute(ambPos,3));
+    const ambMat=new THREE.PointsMaterial({
+      map:texWB,size:0.035,sizeAttenuation:true,
+      transparent:true,opacity:0.15,blending:THREE.AdditiveBlending,depthWrite:false,
+      color:new THREE.Color(0.45,0.45,0.8),
+    });
+    scene.add(new THREE.Points(ambGeo,ambMat));
+
+    // ═══════════════════════════════════════════
+    // DISSOLVE + PULSE
+    // ═══════════════════════════════════════════
+    const DI=500;
+    const diGeo=new THREE.BufferGeometry();
+    const diP=new Float32Array(DI*3),diV=new Float32Array(DI*3),diL=new Float32Array(DI);
+    for(let i=0;i<DI;i++){diP[i*3+1]=-200;diL[i]=0;}
+    diGeo.setAttribute('position',new THREE.BufferAttribute(diP,3));
+    const diM=new THREE.PointsMaterial({
+      map:texWB,size:0.065,sizeAttenuation:true,
+      transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,
+      color:new THREE.Color(0.7,0.6,1.0),
+    });
+    scene.add(new THREE.Points(diGeo,diM));
+    let diIdx=0,diEmit=false;
+
+    function emitDi(cx,cy,cz){
+      for(let k=0;k<DI;k++){
+        const i=(diIdx+k)%DI;
+        diP[i*3]=cx+(Math.random()-.5)*1.2; diP[i*3+1]=cy+(Math.random()-.5)*2.8;
+        diP[i*3+2]=cz+(Math.random()-.5)*.6;
+        diV[i*3]=(Math.random()-.5)*1.5; diV[i*3+1]=Math.random()*.9;
+        diV[i*3+2]=(Math.random()-.5)*.8; diL[i]=1;
+      }
+      diIdx+=DI; diGeo.attributes.position.needsUpdate=true;
+    }
+    function updDi(dt){
+      let alive=false;
+      for(let i=0;i<DI;i++){
+        if(diL[i]>0){diL[i]-=dt*.16;alive=true;
+          diP[i*3]+=diV[i*3]*dt; diP[i*3+1]+=diV[i*3+1]*dt; diP[i*3+2]+=diV[i*3+2]*dt;
+          diV[i*3]*=.97; diV[i*3+1]*=.97; diV[i*3+2]*=.97;
+        }
+      }
+      diM.opacity=alive?.7:0; diGeo.attributes.position.needsUpdate=true;
+    }
+
+    const pulse=new THREE.PointLight(0x8888ff,0,20,2);
+    pulse.position.set(0,2,0); scene.add(pulse);
+
+    // Ground (reflective feel)
+    const gnd=new THREE.Mesh(
+      new THREE.PlaneGeometry(80,140),
+      new THREE.MeshBasicMaterial({color:0x040407,transparent:true,opacity:0.5})
+    );
+    gnd.rotation.x=-Math.PI/2; gnd.position.y=-0.02; scene.add(gnd);
+
+    // ═══════════════════════════════════════════
+    // ANIMATION
+    // ═══════════════════════════════════════════
+    const clock=new THREE.Clock();
+    let elapsed=0, textShowing=false, audioStarted=false;
+
+    function ease(t){return t<.5?2*t*t:-1+(4-2*t)*t;}
+
+    function shimmer(fig,time,op){
+      const pos=fig.geo.attributes.position.array, base=fig.geo.attributes.basePosition.array;
+      const ph=fig.phases;
+      for(let i=0;i<fig.count;i++){
+        pos[i*3]=base[i*3]+Math.sin(time*1.4+ph[i])*0.007;
+        pos[i*3+1]=base[i*3+1]+Math.sin(time*1.9+ph[i]*1.3)*0.005;
+        pos[i*3+2]=base[i*3+2]+Math.cos(time*1.6+ph[i]*0.7)*0.004;
+      }
+      fig.geo.attributes.position.needsUpdate=true; fig.mat.opacity=op;
+    }
+
+    const handR=new THREE.Vector3(0.65*SCALE,0.52*SCALE,0);
+    const handL=new THREE.Vector3(-0.65*SCALE,0.52*SCALE,0);
+
+    // Start button handler
+    startBtn.addEventListener('click', () => {
+      startBtn.classList.add('hidden');
+      initAudio();
+      startPad();
+      startRainSound();
+      audioStarted = true;
+    });
+
+    function animate(){
+      requestAnimationFrame(animate);
+      const dt=Math.min(clock.getDelta(),0.05);
+      elapsed+=dt;
+
+      const ct=elapsed%CYCLE, t=ct/CYCLE;
+
+      // ═══ TIMELINE (32s) ═══
+      // 0.00-0.06  fade in
+      // 0.06-0.24  walk together (text appears at end ~0.22)
+      // 0.24-0.40  TEXT VISIBLE + separation starts at 0.30
+      // 0.30-0.42  separation + rain
+      // 0.42-0.54  apart + C appears
+      // 0.54-0.72  C with B, A alone
+      // 0.72-0.87  fade
+      // 0.87-1.00  black
+
+      let ax=0,bx=0,cx_=0,gz=0,cz_=0;
+      let opAB=1,opC=0,glow=1,rainI=0;
+      let showC=false,holdHands=true,showText=false;
+      let separationAmount = 0;
+      let ringsActive = false, ringOriginZ = 0;
+
+      const ws=3.8;
+      const bobA=Math.sin(elapsed*ws)*0.05;
+      const bobB=Math.sin(elapsed*ws+Math.PI*0.22)*0.05;
+      const bobC_=Math.sin(elapsed*ws*0.88+1.2)*0.045;
+
+      if(t<0.06){
+        const p=t/0.06; opAB=ease(p); gz=-34+p*7; ax=-0.55; bx=0.55;
+      } else if(t<0.24){
+        // Walk together (text appears 2s before separation = ~0.24)
+        const p=(t-0.06)/0.18;
+        opAB=1; gz=-27+ease(p)*22; ax=-0.55; bx=0.55;
+        stampPath(pathAB,0,gz,1.5);
+        // Text appears early (last portion of walk)
+        if(p > 0.7) showText = true;
+      } else if(t<0.30){
+        // Text visible, still walking but slowing
+        const p=(t-0.24)/0.06;
+        opAB=1; gz=-5+ease(p)*3; ax=-0.55; bx=0.55;
+        stampPath(pathAB,0,gz,1.5);
+        showText=true;
+      } else if(t<0.42){
+        // SEPARATION + RAIN + TEXT
+        const p=(t-0.30)/0.12; const ep=ease(p);
+        opAB=1; gz=-2+ep*3;
+        ax=-0.55-ep*2.0; bx=0.55+ep*2.0;
+        glow=1.0-ep*0.35; holdHands=p<0.35;
+        rainI=ep*0.8; showText=true;
+        separationAmount=ep;
+        ringsActive=true; ringOriginZ=gz;
+
+        pulse.intensity=Math.sin(p*Math.PI)*7; pulse.position.z=gz;
+
+        if(!diEmit){emitDi(0,1.5*SCALE,gz);diEmit=true;
+          if(audioStarted) playThunder();
+        }
+        if(ep>0.25){stampPath(pathA,ax,gz,0.5);stampPath(pathB,bx,gz,0.5);}
+      } else if(t<0.54){
+        const p=(t-0.42)/0.12; const ep=ease(p);
+        holdHands=false; gz=1+ep*5;
+        ax=-2.55-ep*2.2; bx=2.55+ep*2.2;
+        glow=0.65-ep*0.15; opAB=1-ep*0.2;
+        rainI=0.8+ep*0.2; showText=true;
+        separationAmount=1;
+
+        showC=true; opC=ease(p);
+        cx_=7-ep*3.5; cz_=gz-14+ep*8;
+
+        stampPath(pathA,ax,gz,0.5); stampPath(pathB,bx,gz,0.5);
+        if(opC>0.3)stampPath(pathC,cx_,cz_,0.5);
+        pulse.intensity*=0.85;
+      } else if(t<0.72){
+        const p=(t-0.54)/0.18; const ep=ease(p);
+        holdHands=false; gz=6+ep*8;
+        ax=-4.75-ep*3.5; glow=0.50-ep*0.2; opAB=0.8-ep*0.3;
+        rainI=1.0-ep*0.4;
+        showText=p<0.35;
+        separationAmount=1-ep*0.3;
+
+        showC=true; opC=1.0;
+        bx=4.75-ep*3.0; cx_=3.5-ep*1.8; cz_=gz-5+ep*3;
+        const mid=(bx+cx_)/2;
+        if(Math.abs(bx-cx_)<2.0){bx=mid+0.55;cx_=mid-0.55;}
+
+        stampPath(pathA,ax,gz,0.5); stampPath(pathB,bx,gz,0.8);
+        stampPath(pathC,cx_,cz_,0.5);
+        pulse.intensity=0;
+      } else if(t<0.87){
+        const p=(t-0.72)/0.15; const ep=ease(p);
+        holdHands=false; gz=14+ep*9;
+        ax=-8.25-ep*2; bx=1.75+ep*3;
+        glow=0.30*(1-ep); opAB=0.5*(1-ep); rainI=0.6*(1-ep);
+        showC=true; opC=1.0*(1-ep);
+        cx_=1.7+ep*2; cz_=gz-2+ep*5;
+        pulse.intensity=0; separationAmount=(1-ep)*0.5;
+      } else {
+        holdHands=false; opAB=0; opC=0; glow=0; rainI=0;
+        gz=24; ax=-11; bx=11;
+        showC=false; cx_=5; cz_=28;
+        pulse.intensity=0; diEmit=false; thunderPlayed=false;
+      }
+
+      // ═══ TEXT ═══
+      if(showText&&!textShowing){
+        textEl.classList.add('visible'); textEl.classList.remove('fade-out'); textShowing=true;
+      } else if(!showText&&textShowing){
+        textEl.classList.remove('visible'); textEl.classList.add('fade-out'); textShowing=false;
+      }
+
+      // ═══ AUDIO ═══
+      if(audioStarted){
+        updateRainSound(rainI);
+        updatePadMood(separationAmount);
+      }
+
+      // ═══ FIGURES ═══
+      figA.points.position.set(ax,bobA,gz);
+      figB.points.position.set(bx,bobB,gz);
+      shimmer(figA,elapsed,opAB*glow);
+      shimmer(figB,elapsed,opAB*glow);
+      figA.mat.color.setRGB(0.65+glow*0.2,0.72+glow*0.16,0.95+glow*0.05);
+      figB.mat.color.setRGB(0.65+glow*0.2,0.72+glow*0.16,0.95+glow*0.05);
+
+      figC.points.visible=showC;
+      if(showC){figC.points.position.set(cx_,bobC_,cz_);shimmer(figC,elapsed,opC);}
+
+      // ═══ BRIDGE ═══
+      if(holdHands&&opAB>0.1){
+        bridge.points.visible=true;
+        updBridge(ax+handR.x,bobA+handR.y,gz,bx+handL.x,bobB+handL.y,gz,opAB*glow*0.8,elapsed);
+      } else { bridge.points.visible=false; }
+
+      // ═══ PATHS ═══
+      [pathAB,pathA,pathB,pathC].forEach(p=>fadePath(p,dt));
+
+      // ═══ RAIN ═══
+      updateRain(dt,rainI);
+
+      // ═══ 3D ORBS ═══
+      for(const o of orbData){
+        o.mesh.position.y += Math.sin(elapsed*o.speed+o.phase)*0.003;
+        o.mesh.position.x += Math.cos(elapsed*o.speed*0.7+o.phase)*0.002;
+        o.mesh.material.opacity = 0.15 + Math.sin(elapsed*o.speed*1.5+o.phase)*0.1;
+      }
+
+      // ═══ 3D RINGS (expand at separation) ═══
+      if(ringsActive){
+        for(const r of rings){
+          if(!r.active){r.active=true; r.progress=0;}
+          r.progress+=dt*0.8;
+          const p=Math.min(1,r.progress-r.delay);
+          if(p>0){
+            r.mesh.position.set(0,1.2*SCALE,ringOriginZ);
+            const sc=ease(p)*8;
+            r.mesh.scale.setScalar(sc);
+            r.mat.opacity=Math.max(0,(1-p)*0.4);
+          }
+        }
+      } else {
+        for(const r of rings){r.active=false; r.mat.opacity=0; r.mesh.scale.setScalar(0);}
+      }
+
+      // ═══ SHOOTING STARS ═══
+      updateStars(dt,elapsed);
+
+      // ═══ FOG ═══
+      scene.fog.density=0.016+rainI*0.008;
+
+      // ═══ AMBIENT ═══
+      for(let i=0;i<AMBIENT_PTS;i++){
+        ambPos[i*3]+=Math.sin(elapsed*0.22+ambPh[i])*0.0005;
+        ambPos[i*3+1]+=Math.cos(elapsed*0.16+ambPh[i]*1.4)*0.0003;
+      }
+      ambGeo.attributes.position.needsUpdate=true;
+
+      // ═══ DISSOLVE ═══
+      updDi(dt);
+
+      // ═══ CAMERA ═══
+      const camZ=gz+11;
+      camera.position.z+=(camZ-camera.position.z)*0.013;
+      camera.position.y=2.8+Math.sin(elapsed*0.10)*0.12;
+      camera.position.x+=(0-camera.position.x)*0.007;
+      // Subtle camera sway
+      camera.position.x+=Math.sin(elapsed*0.08)*0.003;
+      camera.lookAt(0,1.4*SCALE,gz);
+
+      // ═══ BLOOM ═══
+      bloom.strength=1.4+glow*0.4+rainI*0.15;
+
+      composer.render();
+    }
+
+    animate();
+
+    window.addEventListener('resize',()=>{
+      const w=window.innerWidth,h=window.innerHeight;
+      camera.aspect=w/h; camera.updateProjectionMatrix();
+      renderer.setSize(w,h); composer.setSize(w,h);
+    });
+  </script>
+</body>
+</html>
